@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Give it to God | A Digital Ritual</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,400&family=Inter:wght@300;400&family=Cinzel:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    
+    body {
+      background: radial-gradient(circle at 50% 60%, #1a1512 0%, #0a0806 100%);
+      height: 100vh;
+      overflow: hidden;
+      font-family: 'Cormorant Garamond', serif;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      color: #d4c9b8;
+      position: relative;
+    }
+
+    #particleCanvas {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 1;
+    }
+
+    .header {
+      position: absolute; top: 6%; left: 50%; transform: translateX(-50%);
+      text-align: center; width: 90%; max-width: 600px; z-index: 5;
+    }
+    .instructions {
+      font-family: 'Inter', sans-serif; font-size: 13px; color: #8a7a6a;
+      letter-spacing: 1px; line-height: 1.5; margin-bottom: 12px;
+    }
+    .main-title {
+      font-family: 'Cinzel', serif; font-weight: 700;
+      font-size: clamp(26px, 6vw, 44px); color: #f4f1ea;
+      text-transform: uppercase; letter-spacing: 6px;
+      text-shadow: 0 0 25px rgba(255,200,150,0.3), 0 2px 15px rgba(0,0,0,0.9);
+      line-height: 1.2;
+    }
+
+    .scene {
+      position: relative; width: 90%; max-width: 800px; height: 60vh;
+      display: flex; justify-content: center; align-items: flex-end;
+      padding-bottom: 40px; z-index: 2;
+    }
+
+    .table {
+      position: absolute; bottom: 0; left: 0; width: 100%; height: 100px;
+      background: linear-gradient(to bottom, #2a1f17 0%, #1c140f 100%);
+      border-radius: 8px; box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+    }
+
+    .paper-stack {
+      position: absolute; bottom: 120px; left: 20%; width: 110px; height: 150px;
+      transition: all 1s cubic-bezier(0.25, 0.8, 0.25, 1); z-index: 3;
+      cursor: pointer;
+    }
+    .paper {
+      position: absolute; width: 100%; height: 100%;
+      background: linear-gradient(135deg, #f4f1ea 0%, #e8e2d5 100%);
+      border: 1px solid #d1c9b8; box-shadow: 3px 4px 10px rgba(0,0,0,0.3);
+      transition: all 0.6s cubic-bezier(0.25, 0.8, 0.25, 1);
+      transform-origin: center;
+    }
+    .paper:nth-child(1) { transform: rotate(-4deg); }
+    .paper:nth-child(2) { transform: rotate(2deg) translateY(-8px); }
+    .paper:nth-child(3) { transform: rotate(-2deg) translateY(-16px); }
+
+    .paper-stack.folded .paper {
+      transform: rotate(-35deg) scale(0.85) !important;
+      background: linear-gradient(135deg, #d4c9b8 0%, #b8a890 100%);
+    }
+    .paper-stack.burning .paper {
+      background: #3a2a1a; transform: scale(0.05) rotate(20deg) !important;
+      opacity: 0; filter: blur(4px);
+    }
+
+    .fold-btn {
+      position: absolute; bottom: 30px; left: 20%; transform: translateX(-50%);
+      background: transparent; border: 1px solid #5a4a3a; color: #6a5a4a;
+      padding: 8px 24px; font-family: 'Inter', sans-serif; font-size: 11px;
+      letter-spacing: 3px; cursor: not-allowed; transition: all 0.3s; z-index: 4;
+    }
+    .fold-btn.active { color: #d4c9b8; border-color: #d4c9b8; cursor: pointer; }
+    .fold-btn.active:hover { background: rgba(212,201,184,0.1); transform: translateX(-50%) translateY(-2px); }
+    .fold-btn.ready { border-color: #ff9900; color: #ff9900; cursor: default; animation: pulse-glow 2s infinite; }
+    @keyframes pulse-glow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(255,153,0,0.4); }
+      50% { box-shadow: 0 0 10px 2px rgba(255,153,0,0.2); }
+    }
+
+    .candle {
+      position: absolute; bottom: 120px; left: 50%; transform: translateX(-50%);
+      width: 44px; height: 130px; cursor: pointer; z-index: 4; transition: transform 0.2s;
+    }
+    .candle:active { transform: translateX(-50%) scale(0.96); }
+    .wick { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); width: 3px; height: 16px; background: #2a2520; border-radius: 2px; }
+    .flame {
+      position: absolute; top: -40px; left: 50%; transform: translateX(-50%);
+      width: 18px; height: 32px;
+      background: radial-gradient(ellipse at 50% 80%, #ffe4a0 0%, #ffcc00 20%, #ff8800 60%, #ff4400 100%);
+      border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%;
+      animation: flicker 3s infinite alternate;
+      box-shadow: 0 0 25px #ff9900, 0 0 50px #ff6600, 0 0 70px #ff4400;
+      transition: opacity 0.8s, transform 0.3s;
+    }
+    .flame.dim { opacity: 0.3; transform: translateX(-50%) scale(0.6); box-shadow: 0 0 10px #ff6600; }
+    .candle-body {
+      width: 38px; height: 110px;
+      background: linear-gradient(to right, #f8f4ec 0%, #e8e0d0 40%, #d5c9b5 60%, #c5b8a5 100%);
+      border-radius: 6px; position: absolute; bottom: 0; left: 3px;
+      box-shadow: inset -5px 0 12px rgba(0,0,0,0.15), 0 5px 20px rgba(0,0,0,0.4);
+    }
+    @keyframes flicker {
+      0%, 100% { transform: translateX(-50%) scale(1) rotate(-2deg); opacity: 1; }
+      25% { transform: translateX(-50%) scale(1.08) rotate(1deg); opacity: 0.95; }
+      50% { transform: translateX(-50%) scale(0.92) rotate(-1deg); opacity: 1; }
+      75% { transform: translateX(-50%) scale(1.05) rotate(2deg); opacity: 0.9; }
+    }
+
+    /* Writing Paper Overlay */
+    .writing-paper {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.85);
+      width: 85%; max-width: 420px; height: 60vh;
+      background: #f4f1ea; padding: 28px; border-radius: 3px;
+      box-shadow: 0 25px 70px rgba(0,0,0,0.9);
+      opacity: 0; pointer-events: none; transition: all 0.5s cubic-bezier(0.25, 0.8, 0.25, 1);
+      z-index: 10; display: flex; flex-direction: column;
+    }
+    .writing-paper.active { transform: translate(-50%, -50%) scale(1); opacity: 1; pointer-events: all; }
+    .writing-paper h3 {
+      font-family: 'Cormorant Garamond', serif; font-weight: 400; font-style: italic;
+      text-align: center; margin-bottom: 16px; color: #5a4a3a; font-size: 22px; letter-spacing: 1px;
+    }
+    .paper-textarea {
+      flex: 1; width: 100%; background: transparent; border: none;
+      color: #3a2a1a; font-family: 'Cormorant Garamond', serif; font-size: 20px;
+      line-height: 1.6; resize: none; outline: none; padding: 8px;
+    }
+    .paper-textarea::placeholder { color: #a89888; font-style: italic; }
+    .paper-actions { margin-top: 18px; display: flex; justify-content: flex-end; }
+    .btn-done {
+      padding: 10px 28px; background: #3a2a1a; color: #f4f1ea; border: none;
+      cursor: pointer; font-size: 12px; letter-spacing: 2px; border-radius: 2px; transition: background 0.3s;
+    }
+    .btn-done:hover { background: #5a4a3a; }
+
+    .status {
+      position: absolute; top: 22%; left: 50%; transform: translateX(-50%);
+      font-size: 18px; letter-spacing: 5px; opacity: 0; transition: opacity 1.5s;
+      text-align: center; font-weight: 300; color: #d4c9b8;
+      text-shadow: 0 0 20px rgba(255,136,0,0.4); z-index: 5; font-style: italic;
+    }
+    .status.visible { opacity: 1; }
+
+    .share-btn, .audio-toggle {
+      position: fixed; background: rgba(26,21,18,0.7); border: 1px solid rgba(212,201,184,0.15);
+      color: #d4c9b8; cursor: pointer; font-family: 'Inter', sans-serif; font-size: 11px; letter-spacing: 1px; transition: all 0.3s;
+    }
+    .share-btn { top: 20px; right: 20px; padding: 9px 16px; z-index: 20; border-radius: 4px; }
+    .audio-toggle { top: 20px; left: 20px; width: 42px; height: 42px; z-index: 20; display: flex; align-items: center; justify-content: center; font-size: 16px; border-radius: 50%; }
+    .share-btn:hover, .audio-toggle:hover { background: rgba(42,37,33,0.85); border-color: rgba(212,201,184,0.35); }
+
+    .qr-modal {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(5,3,2,0.9);
+      display: flex; justify-content: center; align-items: center; opacity: 0; pointer-events: none; transition: opacity 0.3s; z-index: 30;
+    }
+    .qr-modal.active { opacity: 1; pointer-events: all; }
+    .qr-box { background: #1a1512; padding: 28px; border-radius: 6px; text-align: center; border: 1px solid rgba(212,201,184,0.15); }
+    .qr-box h3 { margin-bottom: 14px; font-weight: 300; letter-spacing: 2px; color: #d4c9b8; }
+    #qrcode { background: white; padding: 14px; border-radius: 3px; margin-bottom: 14px; }
+    .close-qr { background: transparent; border: 1px solid rgba(212,201,184,0.25); color: #d4c9b8; padding: 7px 22px; cursor: pointer; font-family: 'Inter', sans-serif; font-size: 11px; letter-spacing: 1px; }
+
+    @media (max-width: 768px) {
+      .header { top: 4%; width: 95%; }
+      .paper-stack { left: 15%; bottom: 110px; width: 100px; height: 135px; }
+      .fold-btn { left: 15%; bottom: 25px; }
+      .candle { bottom: 110px; }
+      .scene { height: 50vh; }
+      .writing-paper { width: 92%; height: 50vh; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="particleCanvas"></canvas>
+  
+  <button class="audio-toggle" id="audioToggle" title="Toggle Sound">🔇</button>
+  <button class="share-btn" id="shareBtn">Share</button>
+
+  <div class="header">
+    <p class="instructions">Tap the paper to write. Fold it when ready. Click the candle to release.</p>
+    <h1 class="main-title">Give it to God</h1>
+  </div>
+
+  <div class="scene">
+    <div class="table"></div>
+    
+    <div class="paper-stack" id="paperStack">
+      <div class="paper"></div>
+      <div class="paper"></div>
+      <div class="paper"></div>
+    </div>
+
+    <button class="fold-btn" id="foldBtn">FOLD</button>
+
+    <div class="candle" id="candle">
+      <div class="wick"></div>
+      <div class="flame" id="flame"></div>
+      <div class="candle-body"></div>
+    </div>
+
+    <div class="status" id="status">Released</div>
+  </div>
+
+  <div class="writing-paper" id="writingPaper">
+    <h3>What will you leave behind?</h3>
+    <textarea class="paper-textarea" id="textInput" placeholder="Begin writing..."></textarea>
+    <div class="paper-actions">
+      <button class="btn-done" id="closeModal">Done</button>
+    </div>
+  </div>
+
+  <div class="qr-modal" id="qrModal">
+    <div class="qr-box">
+      <h3>Share This Space</h3>
+      <div id="qrcode"></div>
+      <button class="close-qr" id="closeQR">Close</button>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script>
+    const paperStack = document.getElementById('paperStack');
+    const candle = document.getElementById('candle');
+    const writingPaper = document.getElementById('writingPaper');
+    const textInput = document.getElementById('textInput');
+    const closeModalBtn = document.getElementById('closeModal');
+    const foldBtn = document.getElementById('foldBtn');
+    const flame = document.getElementById('flame');
+    const status = document.getElementById('status');
+    const audioToggle = document.getElementById('audioToggle');
+    const shareBtn = document.getElementById('shareBtn');
+    const qrModal = document.getElementById('qrModal');
+    const closeQR = document.getElementById('closeQR');
+    const canvas = document.getElementById('particleCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let hasText = false;
+    let isFolded = false;
+    let isBurning = false;
+    let isMoving = false;
+    let audioEnabled = false;
+    let audioContext = null;
+    let fireNodes = [];
+    let pianoInterval = null;
+
+    function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    class Particle {
+      constructor(x, y, type = 'ember') {
+        this.type = type;
+        this.reset(x, y);
+      }
+      reset(x, y) {
+        if (this.type === 'ember') {
+          this.x = x || (window.innerWidth * 0.5 + (Math.random()-0.5)*40);
+          this.y = y || (window.innerHeight * 0.6);
+          this.vx = (Math.random()-0.5)*0.8; this.vy = -Math.random()*2.5 - 1;
+          this.life = 1; this.decay = Math.random()*0.015 + 0.008;
+          this.size = Math.random()*3.5 + 2;
+          this.color = `hsl(${Math.random()*40+10}, 100%, ${Math.random()*30+55}%)`;
+        } else {
+          this.x = window.innerWidth*0.5 + (Math.random()-0.5)*20;
+          this.y = window.innerHeight*0.45;
+          this.vx = (Math.random()-0.5)*0.3; this.vy = -Math.random()*0.8 - 0.2;
+          this.life = 1; this.decay = 0.006; this.size = Math.random()*8 + 4;
+          this.color = `rgba(100,90,80,`;
+        }
+      }
+      update() { this.x += this.vx; this.y += this.vy; this.life -= this.decay; if(this.type==='smoke') this.size+=0.08; }
+      draw() {
+        ctx.save(); ctx.globalAlpha = Math.max(0, this.life);
+        if(this.type==='ember') {
+          ctx.fillStyle=this.color; ctx.shadowBlur=8; ctx.shadowColor=this.color;
+          ctx.beginPath(); ctx.arc(this.x,this.y,this.size,0,Math.PI*2); ctx.fill();
+        } else {
+          ctx.fillStyle=this.color+(this.life*0.25)+')';
+          ctx.beginPath(); ctx.arc(this.x,this.y,this.size,0,Math.PI*2); ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+    let particles = [];
+    let ambient = [];
+    for(let i=0;i<25;i++) {
+      let p = new Particle(0,0,'ambient');
+      p.x=Math.random()*canvas.width; p.y=Math.random()*canvas.height;
+      p.vx=(Math.random()-0.5)*0.15; p.vy=(Math.random()-0.5)*0.15;
+      p.life=Math.random(); p.decay=0.0015; p.size=Math.random()*1.5;
+      ambient.push(p);
+    }
+    function animate() {
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      ambient.forEach(p=>{ p.update(); p.draw(); if(p.life<=0){p.x=Math.random()*canvas.width;p.y=Math.random()*canvas.height;p.life=1;} });
+      particles=particles.filter(p=>p.life>0);
+      particles.forEach(p=>{ p.update(); p.draw(); });
+      requestAnimationFrame(animate);
+    }
+    animate();
+
+    function spawnEmbers() { for(let i=0;i<20;i++) setTimeout(()=>particles.push(new Particle(null,null,'ember')), i*80); }
+    function spawnSmoke() { for(let i=0;i<10;i++) setTimeout(()=>particles.push(new Particle(null,null,'smoke')), i*150); }
+
+    // Audio System
+    function initAudio() { if(!audioContext) audioContext = new (window.AudioContext||window.webkitAudioContext)(); }
+    
+    function startFire() {
+      if(!audioContext) return;
+      const bufSize = audioContext.sampleRate * 3;
+      const buf = audioContext.createBuffer(1, bufSize, audioContext.sampleRate);
+      const data = buf.getChannelData(0);
+      for(let i=0; i<bufSize; i++) data[i] = (Math.random()*2-1) * (0.5 + Math.random()*0.5);
+      const src = audioContext.createBufferSource(); src.buffer = buf; src.loop = true;
+      const f = audioContext.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 600; f.Q.value = 0.8;
+      const g = audioContext.createGain(); g.gain.value = 0.06;
+      const cr = audioContext.createGain(); cr.gain.value = 0;
+      const lfo = audioContext.createOscillator(); lfo.frequency.value = 0.3;
+      const lg = audioContext.createGain(); lg.gain.value = 0.03;
+      lfo.connect(lg); lg.connect(cr.gain);
+      src.connect(f); f.connect(g); g.connect(cr); cr.connect(audioContext.destination);
+      src.start(); lfo.start(); fireNodes = [src, f, g, cr, lfo];
+    }
+
+    function startPiano() {
+      if(!audioContext) return;
+      // Gentle ambient progression
+      const chords = [
+        [220.00, 261.63, 329.63], // Am
+        [174.61, 220.00, 261.63], // F
+        [196.00, 246.94, 293.66], // G
+        [146.83, 196.00, 233.08]  // Dm
+      ];
+      let idx = 0;
+      function play() {
+        if (!audioEnabled) return;
+        const now = audioContext.currentTime;
+        const notes = chords[idx % chords.length];
+        notes.forEach((freq, i) => {
+          const osc = audioContext.createOscillator();
+          const gain = audioContext.createGain();
+          osc.type = 'triangle';
+          // Slight detune for organic warmth
+          osc.detune.value = (Math.random() - 0.5) * 6;
+          osc.frequency.value = freq;
+          
+          // Piano envelope: fast attack, medium decay, long tail
+          gain.gain.setValueAtTime(0, now + i*0.05);
+          gain.gain.linearRampToValueAtTime(0.05, now + i*0.05 + 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.015, now + i*0.05 + 1.2);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i*0.05 + 3.5);
+          
+          osc.connect(gain);
+          gain.connect(audioContext.destination);
+          osc.start(now + i*0.05);
+          osc.stop(now + i*0.05 + 3.6);
+        });
+        idx++;
+        pianoInterval = setTimeout(play, 3200);
+      }
+      play();
+    }
+
+    function playBurnSound() {
+      if (!audioEnabled || !audioContext) return;
+      const now = audioContext.currentTime;
+      const bufSize = audioContext.sampleRate * 1.8;
+      const buf = audioContext.createBuffer(1, bufSize, audioContext.sampleRate);
+      const data = buf.getChannelData(0);
+      for(let i=0; i<bufSize; i++) {
+        data[i] = (Math.random()*2-1) * Math.exp(-i/(audioContext.sampleRate*0.6));
+      }
+      const src = audioContext.createBufferSource(); src.buffer = buf;
+      const filter = audioContext.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(700, now);
+      filter.frequency.exponentialRampToValueAtTime(150, now + 1.2);
+      const gain = audioContext.createGain();
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
+      // Add soft low hum
+      const hum = audioContext.createOscillator();
+      const humGain = audioContext.createGain();
+      hum.type = 'sine'; hum.frequency.value = 85;
+      humGain.gain.setValueAtTime(0.04, now);
+      humGain.gain.exponentialRampToValueAtTime(0.001, now + 1.0);
+      hum.connect(humGain); humGain.connect(audioContext.destination);
+      hum.start(now); hum.stop(now+1.1);
+
+      src.connect(filter); filter.connect(gain); gain.connect(audioContext.destination);
+      src.start(now); src.stop(now+1.8);
+    }
+
+    audioToggle.addEventListener('click', () => {
+      initAudio();
+      audioEnabled = !audioEnabled;
+      if (audioEnabled) {
+        audioToggle.textContent = '🔊';
+        if (audioContext.state === 'suspended') audioContext.resume();
+        if (!fireNodes.length) startFire();
+        else fireNodes[2].gain.value = 0.06;
+        if (!pianoInterval) startPiano();
+      } else {
+        audioToggle.textContent = '🔇';
+        if (fireNodes.length) fireNodes[2].gain.value = 0;
+        if (pianoInterval) clearTimeout(pianoInterval);
+        pianoInterval = null;
+      }
+    });
+
+    // Interaction Flow
+    paperStack.addEventListener('click', ()=>{ if(!isBurning && !isFolded && !isMoving) { writingPaper.classList.add('active'); setTimeout(()=>textInput.focus(), 100); } });
+    closeModalBtn.addEventListener('click', ()=>{
+      const t=textInput.value.trim(); if(t) hasText=true;
+      writingPaper.classList.remove('active');
+      if(hasText) { foldBtn.classList.add('active'); foldBtn.textContent='FOLD'; }
+    });
+
+    foldBtn.addEventListener('click', ()=>{
+      if(hasText && !isFolded && !isBurning && !isMoving) {
+        isFolded = true;
+        paperStack.classList.add('folded');
+        foldBtn.textContent = 'READY';
+        foldBtn.classList.remove('active');
+        foldBtn.classList.add('ready');
+        foldBtn.style.cursor='default';
+      }
+    });
+
+    candle.addEventListener('click', ()=>{
+      if(hasText && isFolded && !isBurning && !isMoving) {
+        isMoving = true;
+        paperStack.style.transition = 'all 0.9s cubic-bezier(0.25, 0.8, 0.25, 1)';
+        paperStack.style.left = '50%';
+        paperStack.style.transform = 'translateX(-50%) scale(0.75)';
+        paperStack.style.bottom = '135px';
+        
+        setTimeout(()=>{
+          isBurning = true;
+          paperStack.classList.add('burning');
+          flame.classList.add('dim');
+          playBurnSound();
+          spawnEmbers(); spawnSmoke();
+          status.classList.add('visible');
+          
+          setTimeout(()=>{
+            paperStack.classList.remove('burning','folded');
+            paperStack.style.transition = 'all 0.6s ease';
+            paperStack.style.left = '20%';
+            paperStack.style.transform = 'translateX(0) scale(1)';
+            paperStack.style.bottom = '120px';
+            flame.classList.remove('dim');
+            status.classList.remove('visible');
+            foldBtn.textContent = 'FOLD';
+            foldBtn.classList.remove('ready');
+            textInput.value = '';
+            hasText = false; isFolded = false; isBurning = false; isMoving = false;
+          }, 3500);
+        }, 950);
+      }
+    });
+
+    // Share
+    shareBtn.addEventListener('click', ()=>{
+      if(navigator.share) {
+        navigator.share({ title:'Give it to God', text:'A quiet space to release what weighs on you', url:window.location.href }).catch(showQR);
+      } else { showQR(); }
+    });
+    function showQR() {
+      document.getElementById('qrcode').innerHTML='';
+      new QRCode(document.getElementById('qrcode'), { text:window.location.href, width:180, height:180, colorDark:'#1a1512', colorLight:'#f4f1ea', correctLevel:QRCode.CorrectLevel.H });
+      qrModal.classList.add('active');
+    }
+    closeQR.addEventListener('click', ()=> qrModal.classList.remove('active'));
+    qrModal.addEventListener('click', (e)=> { if(e.target===qrModal) qrModal.classList.remove('active'); });
+    document.addEventListener('dblclick', (e)=>e.preventDefault(), {passive:false});
+  </script>
+</body>
+</html>
